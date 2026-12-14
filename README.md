@@ -8,12 +8,16 @@ installed app is the older OnePlus camera, so `oplus-framework.jar`,
 `PRODUCT_BOOT_JARS`, and the `oplus.permission.*` allowlist are irrelevant. Do
 not port those.
 
-> Status: integration complete; final enforcing-mode verification still needs a
-> full ROM rebuild, because only a boot from `/vendor/priv-app` puts the app in
-> the `opluscamera_app` domain. On a live `/data/app` install with SELinux
-> permissive, the current APK and vendor blobs open the camera and capture at
-> 1x, 2x and 6.4x (`3472x4624` JPEGs) without errors. Proprietary files are
-> extracted from **your own** stock dump; do not redistribute them.
+> Status: verified on a clean flash of the EvolutionX 17 build under SELinux
+> Enforcing. Two more fixes were needed after the earlier bring-up:
+> the bundled OOS 11 `libc++.so` was replaced with the ROM platform copy (so
+> `LoadApsLibrary()` succeeds) and the app's `opluscamera_app` domain is used
+> from `/vendor/priv-app`. Preview at 1x and 2x and JPEG capture work.
+>
+> Patched APK release asset:
+> [`OnePlusCamera-7.6.33-ebba.apk`](https://github.com/HSUdupa/ebba-camera-port/releases/download/camera-7.6.33-v1/OnePlusCamera-7.6.33-ebba.apk)
+> (md5 `73e515b40588e81329170a5763465e06`). Proprietary files originate from
+> your own stock dump; verify before redistributing.
 
 ---
 
@@ -229,7 +233,7 @@ files/device/oneplus/sm7250-common/sepolicy/private/property_contexts
 files/device/oneplus/sm7250-common/sepolicy/vendor/opluscamera_app.te
 files/device/oneplus/sm7250-common/sepolicy/vendor/seapp_contexts
 files/vendor/oneplus/ebba/Android.bp.append
-files/apk/libc++.so          # platform libc++.so, if an APK needs it re-added
+files/apk/libc++.so          # platform libc++ used to replace the stock copy
 tools/extract_blobs.sh      # copy the 6 blobs from a stock dump
 tools/patch_camera_apk.sh   # full APK patch pipeline (libs + smali + sign)
 tools/patch_smali.py        # zoom ratio, native-lib init, SuperClear disable
