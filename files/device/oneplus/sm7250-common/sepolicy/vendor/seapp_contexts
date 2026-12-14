@@ -1,0 +1,13 @@
+# OnePlus Camera runs from /vendor/priv-app so that the dynamic linker gives it
+# the vendor API domain (see opluscamera_app.te). Map both packages to the
+# custom non-coredomain vendor app domain. The data-file type stays the standard
+# privileged-app type so the existing /data/user/0 data is reused.
+user=_app isPrivApp=true name=com.oneplus.camera domain=opluscamera_app type=privapp_data_file levelFrom=user
+user=_app isPrivApp=true name=com.oneplus.camera.service domain=opluscamera_app type=privapp_data_file levelFrom=user
+# The app runs several worker processes (:pictureProcessing, :captureDecision,
+# :previewprocessing, :service). seapp_contexts name= matches the full process
+# name, so the exact entries above only cover the main processes. Without this
+# prefix entry the workers fall back to priv_app_36, a coredomain, which cannot
+# read/execute /vendor/lib64 and fails to load libAlgoProcess.so ("APS thread"
+# avc denial). A trailing '*' is a prefix match (libselinux android_seapp.c).
+user=_app isPrivApp=true name=com.oneplus.camera:* domain=opluscamera_app type=privapp_data_file levelFrom=user

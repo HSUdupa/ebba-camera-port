@@ -1,0 +1,69 @@
+# OnePlus Camera (com.oneplus.camera) and its service companion are shipped to
+# /vendor/priv-app. That is what gives them the vendor linker API domain, which
+# is required before the process can dlopen()/mmap the APS and Blurless
+# libraries from /vendor/lib64.
+#
+# This domain is deliberately *not* a coredomain. SELinux grants
+#   allow { domain -coredomain } vendor_file_type:file { read open getattr execute map };
+# so a non-coredomain vendor app can read and execute the camera blobs. A
+# coredomain (e.g. priv_app_36) is blocked by the full_treble_only neverallow
+# for generic vendor_file and can never be allowed to do this from vendor
+# policy.
+type opluscamera_app, domain;
+app_domain(opluscamera_app)
+
+# Base app capabilities (same family as a normal app).
+net_domain(opluscamera_app)
+bluetooth_domain(opluscamera_app)
+create_pty(opluscamera_app)
+
+# Do NOT use priv_app_domain() here. It adds the priv_app_all attribute, whose
+# service/property grants assume a *coredomain*. For a non-coredomain vendor app
+# they trip the full_treble_only neverallows in domain.te (service_manager find),
+# property.te (system_internal_prop), virtualizationmanager.te and isolated_app.te.
+#
+# Instead grant only the stable services that a regular app is allowed to find
+# (the vendor-app exemption list in domain.te:941) plus cameraserver. This is
+# the same set as untrusted_app_all minus services that are not exempt
+# (e.g. npu_service) and minus coredomain-only extras.
+allow opluscamera_app {
+    app_api_service
+    audioserver_service
+    cameraserver_service
+    drmserver_service
+    mediaextractor_service
+    mediametrics_service
+    mediadrmserver_service
+    mediaserver_service
+    nfc_service
+    radio_service
+    vr_manager_service
+}:service_manager find;
+
+# Camera post-processing HIDL service (vendor_hal_camera_postproc_hwservice).
+# hal_attribute_hwservice(hal_camera, ...) turns this into the hwservice
+# manager find permission; libAlgoProcess.so links against
+# vendor.qti.hardware.camera.postproc@1.0 at runtime.
+#
+# Do NOT use hal_client_domain(opluscamera_app, hal_camera) here. This device is
+# a non-full-treble build, so hal_client_domain() also adds the app to the
+# hal_camera attribute itself (the passthrough block). Every `allow hal_camera
+# ...` rule (video_device, camera_device, self:capability sys_nice) would then
+# apply to an appdomain member and violate the app.te neverallows when the
+# monolithic recovery policy is linked with secilc. Join only the client side:
+# that alone grants the postproc hwservice lookup and the binder link to the HAL
+# server. The app does not run the HAL in passthrough mode.
+typeattribute opluscamera_app halclientdomain;
+typeattribute opluscamera_app hal_camera_client;
+
+# Shared-memory buffers exchanged with the camera HAL server. hal_client_domain()
+# would have emitted these against the whole hal_camera attribute; target the
+# server side directly instead.
+allow opluscamera_app hal_camera_server:memfd_file { read write getattr map };
+allow hal_camera_server opluscamera_app:memfd_file { read write getattr map };
+
+# Query camera.disable_* feature flags. camera_config_prop is a
+# system_vendor_config_prop (public), so a non-coredomain get_prop is allowed.
+# (default_prop is system_internal_prop and cannot be granted here; the app
+# tolerates that read failing.)
+get_prop(opluscamera_app, camera_config_prop)

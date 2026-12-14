@@ -1,0 +1,5 @@
+# OnePlus Camera (com.oneplus.camera) configuration properties.
+# These are defined in system.prop but must be readable by appdomain
+# (the camera app loads libAlgoProcess in its own process).
+ro.opcamera.support                u:object_r:camera2_extensions_prop:s0 exact bool
+vendor.camera.algo.jpeghwencode    u:object_r:camera2_extensions_prop:s0 exact int
